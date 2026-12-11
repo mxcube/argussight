@@ -94,6 +94,12 @@ argussight
 
 command in a terminal window.
 
+### Logs
+
+Logs are printed to the console and written to files in the `logs` directory, relative to the directory you start `argussight` from. To store them somewhere else, set `log_dir` in the root configuration file (`config.yaml`). Relative paths start at the working directory.
+
+The `Spawner`, the `GRPC Server`, the `Stream-Layer` and each type of video process write to their own log file. `Shared_logs.log` collects the logs of all of them.
+
 ### Start communication with the GRPC Server
 
 To communicate with the grpc server, you need to establish a connection with the channel. By default the server is running on port 50051 (changeable in the `argussight/grpc/server.py` file). The code example below shows how to start a connection and get a response for the `GetProcessesRequest`:
