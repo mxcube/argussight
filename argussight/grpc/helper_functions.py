@@ -1,6 +1,36 @@
 import json
+from typing import Optional
 
+import grpc
 from google.protobuf.any_pb2 import Any
+
+from argussight.core.config import TLSConfiguration
+
+
+def _read_file(path: str) -> bytes:
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def create_server_credentials(
+    tls: TLSConfiguration,
+) -> Optional[grpc.ServerCredentials]:
+    """Build the gRPC server credentials from the TLS configuration.
+
+    Returns None if TLS is disabled, the server then has to use a plaintext port.
+    If ca_file is set, client certificates are verified against it, and with
+    require_client_auth clients without a valid certificate are rejected (mTLS).
+    Paths are expected to be resolved already (see TLSConfiguration.resolve_paths)
+    """
+    if not tls.enabled:
+        return None
+
+    root_certificates = _read_file(tls.ca_file) if tls.ca_file else None
+    return grpc.ssl_server_credentials(
+        [(_read_file(tls.key_file), _read_file(tls.cert_file))],
+        root_certificates=root_certificates,
+        require_client_auth=tls.require_client_auth,
+    )
 
 
 def pack_to_any(value: any) -> Any:

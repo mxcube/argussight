@@ -77,21 +77,20 @@ class Spawner:
             self.streams_layer_process.join(timeout=10)
 
     def _starts_stream_proxy(self):
+        port = self.collector_config.streams_layer.port
         self._proxy_command_queue = multiprocessing.Queue()
         self.streams_layer_process = multiprocessing.Process(
             target=StreamsProxy.run,
             args=(
                 self._proxy_command_queue,
-                self.config["streams_layer_port"],
+                port,
                 self.collector_config.log_dir,
             ),
         )
 
         self.streams_layer_process.start()
 
-        self._logger.info(
-            f"running stream_layer on port {self.config['streams_layer_port']}"
-        )
+        self._logger.info(f"running stream_layer on port {port}")
 
     def load_config(self, path_config_file: str) -> None:
         with open(path_config_file, "r") as f:

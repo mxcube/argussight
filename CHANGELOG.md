@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Camera streams are stopped when argussight shuts down, and on Linux also when argussight is killed
 - support for python 3.12 and 3.13
 - GRPC server has its own logger, writing to its own log file and to the shared log in `log_dir`
+- `grpc` and `streams_layer` sections in the root configuration (host, port and TLS settings), with pydantic models; TLS is not applied yet
 
 ### Removed
 
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Improved default logging to files behavior by increasing log verbosity and enabling Uviocrn `INFO` logs
 - `log_dir` in the root configuration is now optional and defaults to `logs` (relative to the working directory)
+- `streams_layer_port` is replaced by `streams_layer.port` (breaking: the old key is no longer read)
 
 ## [0.3.2] - 2026-07-06
 
