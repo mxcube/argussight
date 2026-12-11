@@ -58,14 +58,13 @@ grpc:
   port: 50051
   # TLS for the gRPC connection, plaintext if enabled is false
   # Relative paths are resolved against the folder of this file
-  # key_password must stay null for gRPC, it only accepts unencrypted keys
+  # key_file must be unencrypted
   # require_client_auth: true enables mutual TLS, clients then need a
   # certificate signed by ca_file
   tls:
     enabled: false
     cert_file: "certs/argussight.crt"
     key_file: "certs/argussight.key"
-    key_password: null
     ca_file: "certs/ca.crt"
     require_client_auth: false
 
@@ -75,14 +74,13 @@ streams_layer:
   port: 7000
   # TLS for client connections (wss://), plaintext (ws://) if enabled is false
   # Relative paths are resolved against the folder of this file
-  # key_password is only needed if key_file is encrypted
+  # key_file must be unencrypted
   # require_client_auth is best kept false, browsers handle client
   # certificates badly
   tls:
     enabled: false
     cert_file: "certs/argussight.crt"
     key_file: "certs/argussight.key"
-    key_password: null
     ca_file: "certs/ca.crt"
     require_client_auth: false
 

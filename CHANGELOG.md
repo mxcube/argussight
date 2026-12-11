@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Camera streams are stopped when argussight shuts down, and on Linux also when argussight is killed
 - support for python 3.12 and 3.13
 - GRPC server has its own logger, writing to its own log file and to the shared log in `log_dir`
-- `grpc` and `streams_layer` sections in the root configuration (host, port and TLS settings), with pydantic models; TLS is not applied yet
+- `grpc` and `streams_layer` sections in the root configuration (host, port and TLS settings), with pydantic models; private keys must be unencrypted (encrypted keys are not supported); TLS is applied to the gRPC server, not yet to the streams layer
 
 ### Removed
 

@@ -4,7 +4,7 @@ from typing import Optional
 import grpc
 from google.protobuf.any_pb2 import Any
 
-from argussight.core.config import TLSConfiguration
+from argussight.core.config import GrpcClientTLSConfiguration, TLSConfiguration
 
 
 def _read_file(path: str) -> bytes:
@@ -30,6 +30,25 @@ def create_server_credentials(
         [(_read_file(tls.key_file), _read_file(tls.cert_file))],
         root_certificates=root_certificates,
         require_client_auth=tls.require_client_auth,
+    )
+
+
+def create_channel_credentials(
+    tls: GrpcClientTLSConfiguration,
+) -> Optional[grpc.ChannelCredentials]:
+    """Build the gRPC channel credentials of a client from its TLS configuration.
+
+    Returns None if TLS is disabled, the client then has to use a plaintext channel.
+    The server certificate is verified against ca_file (gRPC's default roots if
+    unset). cert_file and key_file are presented to servers that require mTLS
+    """
+    if not tls.enabled:
+        return None
+
+    return grpc.ssl_channel_credentials(
+        root_certificates=_read_file(tls.ca_file) if tls.ca_file else None,
+        private_key=_read_file(tls.key_file) if tls.key_file else None,
+        certificate_chain=_read_file(tls.cert_file) if tls.cert_file else None,
     )
 
 

@@ -1,17 +1,41 @@
+import argparse
+import logging
 import time
 
-import grpc
+from pydantic import ValidationError
 
 import argussight.grpc.argus_service_pb2 as pb2
 import argussight.grpc.argus_service_pb2_grpc as pb2_grpc
 from argussight.core.video_processes.savers.video_saver import SaveFormat
+from argussight.grpc.client import (
+    add_connection_arguments,
+    config_from_arguments,
+    create_channel,
+    wait_until_ready,
+)
 from argussight.grpc.helper_functions import pack_to_any
 
 
 def run():
-    channel = grpc.insecure_channel("localhost:50051")
-    stub = pb2_grpc.SpawnerServiceStub(channel)
+    parser = argparse.ArgumentParser(description="test client for argussight")
+    add_connection_arguments(parser)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
 
+    try:
+        config = config_from_arguments(args)
+    except ValidationError as e:
+        parser.error(str(e))
+
+    with create_channel(config) as channel:
+        try:
+            wait_until_ready(channel, args.timeout)
+        except ConnectionError as e:
+            parser.exit(1, f"{e}\n")
+        send_requests(pb2_grpc.SpawnerServiceStub(channel))
+
+
+def send_requests(stub: pb2_grpc.SpawnerServiceStub):
     # Get status
     print("Sending get Status request")
     try:

@@ -40,10 +40,9 @@ class TLSConfiguration(BaseModel):
         None, description="PEM certificate (chain) presented by the server"
     )
     key_file: Optional[str] = Field(
-        None, description="PEM private key belonging to cert_file"
-    )
-    key_password: Optional[str] = Field(
-        None, description="password of an encrypted key_file, null if unencrypted"
+        None,
+        description="unencrypted PEM private key belonging to cert_file, "
+        "protect it with file permissions",
     )
     ca_file: Optional[str] = Field(
         None,
@@ -86,15 +85,55 @@ class GrpcConfiguration(BaseModel):
     port: int = Field(50051, description="port of the gRPC server")
     tls: TLSConfiguration = Field(default_factory=TLSConfiguration)
 
+
+class GrpcClientTLSConfiguration(BaseModel):
+    """TLS settings of a client connecting to the argussight gRPC server.
+    Relative paths start at the working directory"""
+
+    enabled: bool = Field(False, description="connect over TLS, plaintext if false")
+    ca_file: Optional[str] = Field(
+        None,
+        description="PEM CA bundle to verify the server certificate, "
+        "gRPC's default roots (public CAs) if unset",
+    )
+    cert_file: Optional[str] = Field(
+        None, description="PEM client certificate, needed if the server uses mTLS"
+    )
+    key_file: Optional[str] = Field(
+        None, description="unencrypted PEM private key belonging to cert_file"
+    )
+    server_name: Optional[str] = Field(
+        None,
+        description="name the server certificate is checked against instead of "
+        "host, e.g. when connecting through localhost or an IP address",
+    )
+
     @model_validator(mode="after")
-    def check_key_password(self) -> "GrpcConfiguration":
-        # grpc.ssl_server_credentials only accepts unencrypted private keys
-        if self.tls.enabled and self.tls.key_password:
-            raise ValueError(
-                "gRPC does not support encrypted private keys, "
-                "use an unencrypted key_file and leave key_password unset"
-            )
+    def check_files(self) -> "GrpcClientTLSConfiguration":
+        if not self.enabled:
+            return self
+        if bool(self.cert_file) != bool(self.key_file):
+            raise ValueError("cert_file and key_file must be set together")
+        for name in ("ca_file", "cert_file", "key_file"):
+            path = getattr(self, name)
+            if path:
+                path = os.path.expanduser(path)
+                if not os.path.isfile(path):
+                    raise ValueError(f"TLS {name} does not exist: {path}")
+                setattr(self, name, path)
         return self
+
+
+class GrpcClientConfiguration(BaseModel):
+    host: str = Field(
+        "localhost", description="host of the gRPC server, IPv6 in brackets"
+    )
+    port: int = Field(50051, description="port of the gRPC server")
+    tls: GrpcClientTLSConfiguration = Field(default_factory=GrpcClientTLSConfiguration)
+
+    @property
+    def target(self) -> str:
+        return f"{self.host}:{self.port}"
 
 
 class StreamsLayerConfiguration(BaseModel):
