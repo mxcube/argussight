@@ -1,6 +1,7 @@
+import os
 from typing import Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RedisConfiguration(BaseModel):
@@ -30,12 +31,94 @@ class StreamConfiguration(BaseModel):
     auth: Optional[StreamAuthConfiguration] = None
 
 
+class TLSConfiguration(BaseModel):
+    """TLS settings of a server, shared by the gRPC server and the streams layer.
+    Relative paths are resolved against the configuration folder (config_path)"""
+
+    enabled: bool = Field(False, description="serve over TLS, plaintext if false")
+    cert_file: Optional[str] = Field(
+        None, description="PEM certificate (chain) presented by the server"
+    )
+    key_file: Optional[str] = Field(
+        None, description="PEM private key belonging to cert_file"
+    )
+    key_password: Optional[str] = Field(
+        None, description="password of an encrypted key_file, null if unencrypted"
+    )
+    ca_file: Optional[str] = Field(
+        None,
+        description="PEM CA bundle used to verify client certificates, "
+        "required if require_client_auth is true",
+    )
+    require_client_auth: bool = Field(
+        False, description="mutual TLS: reject clients without a valid certificate"
+    )
+
+    @model_validator(mode="after")
+    def check_required_fields(self) -> "TLSConfiguration":
+        if not self.enabled:
+            return self
+        missing = [
+            name for name in ("cert_file", "key_file") if not getattr(self, name)
+        ]
+        if missing:
+            raise ValueError(f"TLS is enabled but {', '.join(missing)} is not set")
+        if self.require_client_auth and not self.ca_file:
+            raise ValueError("require_client_auth needs ca_file to verify clients")
+        return self
+
+    def resolve_paths(self, base_dir: str) -> "TLSConfiguration":
+        """Return a copy with relative file paths joined to base_dir. If TLS is
+        enabled, the files must exist, so a bad setup fails at startup"""
+        paths = {}
+        for name in ("cert_file", "key_file", "ca_file"):
+            path = getattr(self, name)
+            if path:
+                path = os.path.join(base_dir, os.path.expanduser(path))
+                if self.enabled and not os.path.isfile(path):
+                    raise ValueError(f"TLS {name} does not exist: {path}")
+            paths[name] = path
+        return self.model_copy(update=paths)
+
+
+class GrpcConfiguration(BaseModel):
+    host: str = Field("[::]", description="address the gRPC server binds to")
+    port: int = Field(50051, description="port of the gRPC server")
+    tls: TLSConfiguration = Field(default_factory=TLSConfiguration)
+
+    @model_validator(mode="after")
+    def check_key_password(self) -> "GrpcConfiguration":
+        # grpc.ssl_server_credentials only accepts unencrypted private keys
+        if self.tls.enabled and self.tls.key_password:
+            raise ValueError(
+                "gRPC does not support encrypted private keys, "
+                "use an unencrypted key_file and leave key_password unset"
+            )
+        return self
+
+
+class StreamsLayerConfiguration(BaseModel):
+    host: str = Field("0.0.0.0", description="address the streams layer binds to")
+    port: int = Field(7000, description="port clients connect to for the streams")
+    tls: TLSConfiguration = Field(default_factory=TLSConfiguration)
+
+
 class CollectorConfiguration(BaseModel):
     config_path: str
     redis: RedisConfiguration
     log_dir: str = Field(
         "logs", description="directory to store logs, relative to working directory"
     )
+    grpc: GrpcConfiguration = Field(default_factory=GrpcConfiguration)
+    streams_layer: StreamsLayerConfiguration = Field(
+        default_factory=StreamsLayerConfiguration
+    )
+
+    @model_validator(mode="after")
+    def resolve_tls_paths(self) -> "CollectorConfiguration":
+        self.grpc.tls = self.grpc.tls.resolve_paths(self.config_path)
+        self.streams_layer.tls = self.streams_layer.tls.resolve_paths(self.config_path)
+        return self
 
 
 def get_config_from_dict(config_data: dict) -> Union[CollectorConfiguration, None]:

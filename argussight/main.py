@@ -48,8 +48,10 @@ def parse_args() -> argparse.Namespace:
 def run() -> None:
     args = parse_args()
 
+    # the server settings are validated here, so a bad configuration (e.g. a
+    # missing certificate) fails before any process is started
     with open(os.path.join(args.config_file_path, "config.yaml"), "r") as config_file:
-        root_config = yaml.safe_load(config_file)
+        root_config = yaml.safe_load(config_file) or {}
 
     config = get_config_from_dict(
         {
@@ -60,6 +62,8 @@ def run() -> None:
                 "channel": args.channel,
             },
             "log_dir": root_config.get("log_dir", "logs"),
+            "grpc": root_config.get("grpc") or {},
+            "streams_layer": root_config.get("streams_layer") or {},
         }
     )
 
