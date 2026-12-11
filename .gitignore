@@ -36,3 +36,6 @@ logs/
 
 # documantation builds
 site/
+
+# certification configuration files
+argussight/core/configurations/certs/

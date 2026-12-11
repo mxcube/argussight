@@ -1,11 +1,20 @@
+import argparse
 import json
+import logging
 import threading
 import time
 
 import grpc
+from pydantic import ValidationError
 
 import argussight.grpc.argus_service_pb2 as pb2
 import argussight.grpc.argus_service_pb2_grpc as pb2_grpc
+from argussight.grpc.client import (
+    add_connection_arguments,
+    config_from_arguments,
+    create_channel,
+    wait_until_ready,
+)
 
 
 def make_request(stub, request_data):
@@ -39,9 +48,26 @@ def test_concurrent_requests(stub, num_requests):
 
 
 def run():
-    with grpc.insecure_channel("localhost:50051") as channel:
+    parser = argparse.ArgumentParser(description="concurrent requests to argussight")
+    add_connection_arguments(parser)
+    parser.add_argument(
+        "-n", "--requests", type=int, default=50, help="number of requests"
+    )
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+
+    try:
+        config = config_from_arguments(args)
+    except ValidationError as e:
+        parser.error(str(e))
+
+    with create_channel(config) as channel:
+        try:
+            wait_until_ready(channel, args.timeout)
+        except ConnectionError as e:
+            parser.exit(1, f"{e}\n")
         stub = pb2_grpc.SpawnerServiceStub(channel)
-        test_concurrent_requests(stub, 50)  # Adjust the number of requests as needed
+        test_concurrent_requests(stub, args.requests)
 
 
 if __name__ == "__main__":
