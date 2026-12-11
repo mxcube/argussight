@@ -11,6 +11,7 @@ import argussight.grpc.argus_service_pb2_grpc as pb2_grpc
 from argussight.core.config import CollectorConfiguration
 from argussight.core.spawner import ProcessError, Spawner
 from argussight.grpc.helper_functions import pack_to_any, unpack_from_any
+from argussight.logger import configure_logger
 
 logger = logging.getLogger("GRPC Server")
 
@@ -293,6 +294,8 @@ def serve(collector_config: CollectorConfiguration):
     Args:
         collector_config: Configuration for the collector.
     """
+    configure_logger("GRPC Server", "grpc_server", collector_config.log_dir)
+
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     shutdown_event = Event()
     spawner_service = SpawnerService(collector_config, shutdown_event)

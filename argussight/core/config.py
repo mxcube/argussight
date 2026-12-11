@@ -33,6 +33,9 @@ class StreamConfiguration(BaseModel):
 class CollectorConfiguration(BaseModel):
     config_path: str
     redis: RedisConfiguration
+    log_dir: str = Field(
+        "logs", description="directory to store logs, relative to working directory"
+    )
 
 
 def get_config_from_dict(config_data: dict) -> Union[CollectorConfiguration, None]:

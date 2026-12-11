@@ -47,6 +47,10 @@ streams: []
 # the spawner waits on responds from processes, before killing them
 wait_time: 5
 
+# Directory of the log files, relative paths start at the working directory.
+# If not set, logs are stored in the "logs" directory
+log_dir: "logs"
+
 # This is the port for the rerouting of the streams
 streams_layer_port: 7000
 

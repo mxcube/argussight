@@ -1,4 +1,7 @@
 import argparse
+import os
+
+import yaml
 
 from argussight.core.config import get_config_from_dict
 from argussight.grpc.server import serve
@@ -45,6 +48,9 @@ def parse_args() -> argparse.Namespace:
 def run() -> None:
     args = parse_args()
 
+    with open(os.path.join(args.config_file_path, "config.yaml"), "r") as config_file:
+        root_config = yaml.safe_load(config_file)
+
     config = get_config_from_dict(
         {
             "config_path": args.config_file_path,
@@ -53,6 +59,7 @@ def run() -> None:
                 "port": args.port,
                 "channel": args.channel,
             },
+            "log_dir": root_config.get("log_dir", "logs"),
         }
     )
 

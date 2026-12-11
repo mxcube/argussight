@@ -41,7 +41,9 @@ class Spawner:
         self._reserved_ports: Dict[str, int] = {}
 
         self.load_config(os.path.join(collector_config.config_path, "config.yaml"))
-        self._logger = configure_logger("Spawner", "Spawner", self.config["log_dir"])
+        self._logger = configure_logger(
+            "Spawner", "Spawner", self.collector_config.log_dir
+        )
 
         # the streams layer has to run before any stream can be added to it
         self._starts_stream_proxy()
@@ -81,7 +83,7 @@ class Spawner:
             args=(
                 self._proxy_command_queue,
                 self.config["streams_layer_port"],
-                self.config["log_dir"],
+                self.collector_config.log_dir,
             ),
         )
 
@@ -297,7 +299,7 @@ class Spawner:
             self.config["streams_starting_port"], self._reserved_ports.values()
         )
         settings = self._settings_manager.dict()
-        logger = configure_logger(name, type, self.config["log_dir"])
+        logger = configure_logger(name, type, self.collector_config.log_dir)
         worker_instance = self.create_worker(type, free_port, settings, logger)
         command_queue = multiprocessing.Queue()
         response_queue = multiprocessing.Queue()
