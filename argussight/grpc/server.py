@@ -10,7 +10,11 @@ import argussight.grpc.argus_service_pb2 as pb2
 import argussight.grpc.argus_service_pb2_grpc as pb2_grpc
 from argussight.core.config import CollectorConfiguration
 from argussight.core.spawner import ProcessError, Spawner
-from argussight.grpc.helper_functions import pack_to_any, unpack_from_any
+from argussight.grpc.helper_functions import (
+    create_server_credentials,
+    pack_to_any,
+    unpack_from_any,
+)
 from argussight.logger import configure_logger
 
 logger = logging.getLogger("GRPC Server")
@@ -297,12 +301,25 @@ def serve(collector_config: CollectorConfiguration):
     configure_logger("GRPC Server", "grpc_server", collector_config.log_dir)
 
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+
+    # bind before the spawner starts any process, so a bad certificate or a
+    # port in use fails without leaving processes behind
+    grpc_config = collector_config.grpc
+    address = f"{grpc_config.host}:{grpc_config.port}"
+    credentials = create_server_credentials(grpc_config.tls)
+    if credentials is None:
+        server.add_insecure_port(address)
+        logger.warning(f"TLS is disabled, gRPC traffic on {address} is unencrypted")
+    else:
+        server.add_secure_port(address, credentials)
+        mode = "mutual TLS" if grpc_config.tls.require_client_auth else "TLS"
+        logger.info(f"gRPC server uses {mode} on {address}")
+
     shutdown_event = Event()
     spawner_service = SpawnerService(collector_config, shutdown_event)
     pb2_grpc.add_SpawnerServiceServicer_to_server(spawner_service, server)
-    server.add_insecure_port("[::]:50051")
     server.start()
-    logger.info("Server started on port 50051")
+    logger.info(f"Server started on port {address}")
 
     def handle_shutdown_signal(signum, frame):
         logger.info(f"Received shutdown signal ({signum}). Initiating shutdown...")
