@@ -1,4 +1,5 @@
 import os
+import ssl
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, model_validator
@@ -68,7 +69,8 @@ class TLSConfiguration(BaseModel):
 
     def resolve_paths(self, base_dir: str) -> "TLSConfiguration":
         """Return a copy with relative file paths joined to base_dir. If TLS is
-        enabled, the files must exist, so a bad setup fails at startup"""
+        enabled, the files must exist and be loadable, so a bad setup fails at
+        startup instead of inside the server that uses them"""
         paths = {}
         for name in ("cert_file", "key_file", "ca_file"):
             path = getattr(self, name)
@@ -77,7 +79,40 @@ class TLSConfiguration(BaseModel):
                 if self.enabled and not os.path.isfile(path):
                     raise ValueError(f"TLS {name} does not exist: {path}")
             paths[name] = path
-        return self.model_copy(update=paths)
+        resolved = self.model_copy(update=paths)
+        if resolved.enabled:
+            resolved.check_files()
+        return resolved
+
+    def check_files(self) -> None:
+        """Load the files to verify them: the certificate and key must
+        be valid PEM, the key unencrypted and belonging to the certificate"""
+
+        def encrypted_key() -> bytes:
+            # only called by OpenSSL for an encrypted key, without it OpenSSL
+            # would ask for the password on the terminal
+            raise ValueError(
+                f"TLS key_file is encrypted, which is not supported: {self.key_file}"
+            )
+
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        try:
+            context.load_cert_chain(
+                self.cert_file, self.key_file, password=encrypted_key
+            )
+        except ssl.SSLError as e:
+            raise ValueError(
+                f"TLS cert_file {self.cert_file} and key_file {self.key_file} "
+                f"cannot be loaded, are they PEM files that belong together? ({e})"
+            ) from e
+        if self.ca_file:
+            try:
+                context.load_verify_locations(cafile=self.ca_file)
+            except ssl.SSLError as e:
+                raise ValueError(
+                    f"TLS ca_file {self.ca_file} cannot be loaded, "
+                    f"is it a PEM file with CA certificates? ({e})"
+                ) from e
 
 
 class GrpcConfiguration(BaseModel):
@@ -140,6 +175,11 @@ class StreamsLayerConfiguration(BaseModel):
     host: str = Field("0.0.0.0", description="address the streams layer binds to")
     port: int = Field(7000, description="port clients connect to for the streams")
     tls: TLSConfiguration = Field(default_factory=TLSConfiguration)
+
+    @property
+    def url(self) -> str:
+        scheme = "wss" if self.tls.enabled else "ws"
+        return f"{scheme}://{self.host}:{self.port}"
 
 
 class CollectorConfiguration(BaseModel):

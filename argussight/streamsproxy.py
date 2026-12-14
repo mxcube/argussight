@@ -5,13 +5,15 @@ import multiprocessing
 import os
 import queue
 import signal
+import ssl
 from logging import Logger
-from typing import Dict
+from typing import Any, Dict, Optional
 
 import uvicorn
 import websockets
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from argussight.core.config import StreamsLayerConfiguration, TLSConfiguration
 from argussight.logger import configure_logger
 
 app = FastAPI()
@@ -227,10 +229,27 @@ async def shutdown_streams() -> Dict[str, str]:
     return {"message": "All streams shutdown"}
 
 
+def ssl_options(tls: TLSConfiguration) -> Dict[str, Any]:
+    """uvicorn.Config arguments for the TLS settings, empty if TLS is disabled.
+    Paths are expected to be resolved already (see TLSConfiguration.resolve_paths)"""
+    if not tls.enabled:
+        return {}
+    options = {"ssl_certfile": tls.cert_file, "ssl_keyfile": tls.key_file}
+    if tls.require_client_auth:
+        # the server only asks for a client certificate with CERT_REQUIRED,
+        # ca_file is unused otherwise
+        options["ssl_ca_certs"] = tls.ca_file
+        options["ssl_cert_reqs"] = ssl.CERT_REQUIRED
+    return options
+
+
 def run(
-    command_queue: multiprocessing.Queue, port: int = 7000, log_dir: str = ""
+    command_queue: multiprocessing.Queue,
+    config: Optional[StreamsLayerConfiguration] = None,
+    log_dir: str = "",
 ) -> None:
     global logger
+    config = config or StreamsLayerConfiguration()
     logger = configure_logger("StreamsProxy", "StreamsProxy", log_dir)
     configure_logger(
         "uvicorn",
@@ -255,11 +274,22 @@ def run(
         add_to_shared=False,
     )
 
+    if config.tls.enabled:
+        mode = "mutual TLS" if config.tls.require_client_auth else "TLS"
+        logger.info(f"Streams layer uses {mode} on {config.url}")
+    else:
+        logger.warning(f"TLS is disabled, streams on {config.url} are sent unencrypted")
+
     async def run_server(stop_event: asyncio.Event):
-        config = uvicorn.Config(
-            app, host="0.0.0.0", port=port, log_config=None, access_log=True
+        uvicorn_config = uvicorn.Config(
+            app,
+            host=config.host,
+            port=config.port,
+            log_config=None,
+            access_log=True,
+            **ssl_options(config.tls),
         )
-        server = uvicorn.Server(config)
+        server = uvicorn.Server(uvicorn_config)
 
         @app.on_event("startup")
         async def startup():
