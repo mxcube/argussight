@@ -672,14 +672,14 @@ standard-no-fastapi-cloud-cli = ["uvicorn[standard] (>=0.15.0)"]
 
 [[package]]
 name = "filelock"
-version = "4.2.12"
+version = "4.6.1"
 description = "A platform independent file lock."
 optional = false
 python-versions = ">=3.11"
 groups = ["dev"]
 files = [
-    {file = "filelock-4.2.12-py3-none-any.whl", hash = "sha256:21decfec02f116ed4c954433cdb31f28c3b346b784543177b6d7059da2702ee9"},
-    {file = "filelock-4.2.12.tar.gz", hash = "sha256:7e7da24d3ac39268b0f156e56870001de44886318f092f9d851e692f7114d6dd"},
+    {file = "filelock-4.6.1-py3-none-any.whl", hash = "sha256:0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091"},
+    {file = "filelock-4.6.1.tar.gz", hash = "sha256:b72b07931ad7e6033dd8c056d539727a97ada691de0b78cdc4c6cdc917fcc5c0"},
 ]
 
 [[package]]
